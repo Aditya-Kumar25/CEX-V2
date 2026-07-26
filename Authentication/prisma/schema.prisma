@@ -1,0 +1,72 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model User {
+  id            String   @id @default(cuid())
+
+  username      String   @unique
+  email         String   @unique
+  passwordHash  String
+
+  isVerified    Boolean  @default(false)
+  isActive      Boolean  @default(true)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+  apiKeys       ApiKey[]
+}
+
+model RefreshToken {
+  id         String   @id @default(cuid())
+
+  tokenHash  String   @unique
+
+  expiresAt  DateTime
+
+  revoked    Boolean  @default(false)
+
+  deviceName String?
+  ipAddress  String?
+  userAgent  String?
+
+  createdAt  DateTime @default(now())
+
+  userId     String
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+
+  keyHash     String   @unique
+  secretHash  String
+
+  label       String
+
+  revoked     Boolean  @default(false)
+
+  lastUsed    DateTime?
+
+  createdAt   DateTime @default(now())
+
+  userId      String
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
