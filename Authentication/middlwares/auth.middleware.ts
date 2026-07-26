@@ -1,39 +1,67 @@
-import {type Request , type Response , type NextFunction} from "express";
-import jwt from "jsonwebtoken";
+import { type Request, type Response, type NextFunction } from "express";
+import jwt, { type JwtPayload } from "jsonwebtoken";
 
+interface AuthUser extends JwtPayload {
+    id: string;
+    email: string;
+}
 
+function isAuthUser(payload: string | JwtPayload): payload is AuthUser {
+    return (
+        typeof payload === "object" &&
+        payload !== null &&
+        "id" in payload &&
+        "email" in payload
+    );
+}
 
-export async function AuthMiddlware(req: Request,
+export function AuthMiddleware(
+    req: Request,
     res: Response,
     next: NextFunction
-){
-    
+) {
     try {
-        const authHeader = req.header.authorization;
-    if(!authHeader || !authHeader.startsWith("Bearer ")){
-        return res.status(401).json({
-            success:false,
-            msg:"No authorization found"
-        })
-    }
+        const authHeader = req.headers.authorization;
 
-    const token = authHeader.split(' ')[1];
+        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+            return res.status(401).json({
+                success: false,
+                msg: "Authorization header missing",
+            });
+        }
 
-    const decoded = await jwt.verify(token,process.env.JWT_SECRET);
+        const [, token] = authHeader.split(" ");
 
-    if(!decoded){
-        return res.status(401).json({
-            success:true,
-            msg:"Token Match failed"
-        })
-    }
+        if (!token) {
+            return res.status(401).json({
+                success: false,
+                msg: "Invalid authorization header",
+            });
+        }
 
-    req.user = decoded;
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is not defined");
+        }
 
-    next();
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+        if (!isAuthUser(decoded)) {
+            return res.status(401).json({
+                success: false,
+                msg: "Invalid token payload",
+            });
+        }
+
+        req.user = {
+            id: decoded.id,
+            email: decoded.email,
+        };
+
+        next();
     } catch (error) {
-        res.status(500).json({
-            msg:"Internal Server error"
-        })
+        return res.status(401).json({
+            success: false,
+            msg: "Invalid or expired token",
+        });
     }
 }
