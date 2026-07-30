@@ -6,6 +6,8 @@ out
 dist
 *.tgz
 
+tests
+
 # code coverage
 coverage
 *.lcov

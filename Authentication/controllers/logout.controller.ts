@@ -1,48 +1,79 @@
-import prisma from "../prisma/client.ts";
+import prisma from "../prisma/client";
 import crypto from "crypto";
-import { type Request, type Response, type NextFunction } from "express";
+import { type Request,type  Response, type NextFunction } from "express";
 
-export async function Logout(
+export async function logout(
     req: Request,
     res: Response,
     next: NextFunction
 ) {
     try {
-        const refresh = req.cookies.refreshToken;
+        const refreshToken = req.cookies.refreshToken;
 
-        if(!refresh){
+        if (!refreshToken) {
             return res.status(401).json({
-                success:false,
-                msg:"no token found"
-            })
+                success: false,
+                msg: "Refresh token not found",
+            });
         }
 
-        const hash = crypto
+        const tokenHash = crypto
             .createHash("sha256")
-            .update(refresh)
+            .update(refreshToken)
             .digest("hex");
 
-        const userToken = await prisma.refreshToken.update({
-    where: {
-        tokenHash: hash,
-    },
-    data: {
-        revoked: true,
-    },
-});
+        const storedToken = await prisma.refreshToken.findUnique({
+            where: {
+                tokenHash,
+            },
+        });
 
-res.clearCookie("refreshToken", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-});
+        if (!storedToken) {
+            res.clearCookie("refreshToken", {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "strict",
+            });
 
-return res.status(200).json({
-    success: true,
-    msg: "Logged out successfully",
-});
+            return res.status(401).json({
+                success: false,
+                msg: "Invalid refresh token",
+            });
+        }
+
+        if (storedToken.revoked) {
+            res.clearCookie("refreshToken", {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === "production",
+                sameSite: "strict",
+            });
+
+            return res.status(401).json({
+                success: false,
+                msg: "Refresh token already revoked",
+            });
+        }
+
+        await prisma.refreshToken.update({
+            where: {
+                tokenHash,
+            },
+            data: {
+                revoked: true,
+            },
+        });
+
+        res.clearCookie("refreshToken", {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+        });
+
+        return res.status(200).json({
+            success: true,
+            msg: "Logged out successfully",
+        });
     } catch (error) {
-        next(error)
+        next(error);
     }
-        
 }

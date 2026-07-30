@@ -12,7 +12,6 @@ export async function Refreshtoken(
     try {
         const refreshToken = req.cookies.refreshToken;
 
-        //check if we got a refresh token
         if(!refreshToken){
             return res.status(401).json({
                 success:false,
@@ -25,7 +24,6 @@ export async function Refreshtoken(
               .update(refreshToken)
               .digest("hex");
         
-        //match the refresh token from db
         const dbtoken = await prisma.refreshToken.findUnique({
                 where: {
                     tokenHash:hash,
@@ -42,18 +40,11 @@ export async function Refreshtoken(
             });
         }
 
-        if(!dbtoken.user){
-            return res.status(401).json({
-                success:false
-
-            })
-        }
 
         if (!process.env.JWT_SECRET) {
             throw new Error("JWT_SECRET not found");
         }
 
-        //if yes then generate a new accesstoken 
         const accessToken = jwt.sign(
             {
                 id: dbtoken.user.id,
@@ -64,7 +55,6 @@ export async function Refreshtoken(
                 expiresIn: "15m",
             }
         );
-        // send it as res
         res.status(201).json({
             success:true,
             accessToken,
