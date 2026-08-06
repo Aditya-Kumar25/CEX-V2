@@ -28,13 +28,13 @@ model User {
 
   refreshTokens RefreshToken[]
   apiKeys       ApiKey[]
+  otps          Otp[]
 }
 
 model RefreshToken {
   id         String   @id @default(cuid())
 
   tokenHash  String   @unique
-
   expiresAt  DateTime
 
   revoked    Boolean  @default(false)
@@ -51,6 +51,20 @@ model RefreshToken {
   @@index([userId])
 }
 
+model Otp {
+  id         String   @id @default(cuid())
+
+  email      String
+  otp        String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  userId     String
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([email])
+  @@index([userId])
+}
 model ApiKey {
   id          String   @id @default(cuid())
 
